@@ -333,7 +333,7 @@ function kill(e){
   if(e.type==='tank')for(let k=0;k<10;k++){const a=k/10*6.283+e.t;ebul.push({x:e.x,y:e.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170,t:6})}
   if(e.type==='boss'){
     for(let k=0;k<5;k++)setTimeout(()=>{burst(e.x+rand(-60,60),e.y+rand(-60,60),k%2?C.go:C.co,60,700);ripple(e.x,e.y,90);sfx.boom(true)},k*120);
-    slow=.9;shake=40;P.hp=P.maxHp;ebul=[];txt(e.x,e.y-80,'+'+Math.round(e.sc*combo),C.go,30);banner('The Hive has fallen');
+    slow=.9;shake=40;P.hp=P.maxHp;for(const b of ebul)b.t=-1;txt(e.x,e.y-80,'+'+Math.round(e.sc*combo),C.go,30);banner('The Hive has fallen');
   }
   if(S.explo&&e.type!=='boss')blasts.push({x:e.x,y:e.y,r:40+S.explo*16,d:S.dmg*(.8+S.explo*.4),t:.06});
   sfx.boom(e.r>20);
@@ -344,7 +344,7 @@ function hurt(){
   P.hp--;P.inv=1.3;shake=22;slow=.35;hurtF=1;sfx.hurt();
   comboN=0;combo=1;
   for(const e of ens){const dx=e.x-P.x,dy=e.y-P.y,d=Math.hypot(dx,dy)||1;if(d<170&&e.type!=='boss'){e.vx+=dx/d*520;e.vy+=dy/d*520}}
-  ebul=ebul.filter(b=>Math.hypot(b.x-P.x,b.y-P.y)>140);
+  for(const b of ebul)if(Math.hypot(b.x-P.x,b.y-P.y)<=140)b.t=-1;
   burst(P.x,P.y,C.cy,30,500);ripple(P.x,P.y,60);
   if(P.hp<=0){P.alive=false;overT=1.6;burst(P.x,P.y,C.cy,140,900);burst(P.x,P.y,'#ffffff',50,600);ripple(P.x,P.y,140);shake=45;slow=1.2;sfx.boom(true)}
 }
@@ -706,13 +706,16 @@ $('bMute').onclick=toggleMute;
 /* loop */
 let last=performance.now();
 function frame(now){
-  let dt=Math.min(.033,(now-last)/1000);last=now;
-  if(W<100||H<100){resize();if(W<100||H<100){requestAnimationFrame(frame);return}}
-  if(slow>0){slow-=dt;dt*=.3}
-  if(mode==='play'||mode==='menu')update(dt);
-  else if(mode==='over'){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l-=dt;if(p.l<=0)parts.splice(i,1);else{p.x+=p.vx*dt;p.y+=p.vy*dt}}}
-  draw();hud();
+  // schedule first, so one bad frame can never stop the game
   requestAnimationFrame(frame);
+  let dt=Math.min(.033,(now-last)/1000);last=now;
+  if(W<100||H<100){resize();if(W<100||H<100)return}
+  if(slow>0){slow-=dt;dt*=.3}
+  try{
+    if(mode==='play'||mode==='menu')update(dt);
+    else if(mode==='over'){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l-=dt;if(p.l<=0)parts.splice(i,1);else{p.x+=p.vx*dt;p.y+=p.vy*dt}}}
+  }catch(err){console.error(err)}
+  try{draw();hud()}catch(err){console.error(err);if(ctx.reset)ctx.reset();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
 }
 function boot(data){
   if(data&&data.best>best)best=data.best;
